@@ -113,7 +113,7 @@ class LearningAgent:
         )
         self.memory = ConversationMemory(max_turns=10)
     
-    def chat(self, user_query: str, max_turns: int = 5) -> str:
+    def chat(self, user_query: str, max_turns: int = 20) -> str:
         """支持多轮对话的 chat 方法"""
         # 构建完整的 messages（系统提示 + 历史 + 新问题）
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -138,7 +138,11 @@ class LearningAgent:
                     func_name = tool_call.function.name
                     func_args = json.loads(tool_call.function.arguments)
 
-                    print(f"  → {func_name}({func_args})")
+                    
+                    if func_name == 'add_to_knowledge_base':
+                        print(f"  → {func_name}({func_args['title']})")
+                    else:
+                        print(f"  → {func_name}({func_args})")
 
                     # 执行工具
                     tool_func = AVAILABLE_TOOLS.get(func_name)
@@ -204,7 +208,10 @@ class LearningAgent:
                     func_name = tool_call.function.name
                     func_args = json.loads(tool_call.function.arguments)
 
-                    print(f"  → {func_name}({func_args})")
+                    if func_name == 'add_to_knowledge_base':
+                        print(f"  → {func_name}({func_args['title']})")
+                    else:
+                        print(f"  → {func_name}({func_args})")
 
                     # 执行工具
                     tool_func = AVAILABLE_TOOLS.get(func_name)
