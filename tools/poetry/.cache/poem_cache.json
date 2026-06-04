@@ -1,0 +1,78 @@
+{
+  "梁甫吟": {
+    "word": "梁甫吟",
+    "precise_match": true,
+    "count": 20,
+    "threshold_met": true,
+    "samples": [
+      {
+        "title": "梁甫吟",
+        "author": "两汉乐府",
+        "sentence": "步出齐城门，遥望荡阴里。"
+      },
+      {
+        "title": "梁甫吟",
+        "author": "陆机",
+        "sentence": "玉衡既已骖，羲和若飞凌。"
+      },
+      {
+        "title": "拟今日良宴会诗",
+        "author": "陆机",
+        "sentence": "齐僮梁甫吟，秦娥张女弹。"
+      },
+      {
+        "title": "梁甫吟",
+        "author": "沈约",
+        "sentence": "龙驾有驰策，日御不停阴。"
+      },
+      {
+        "title": "落日泛舟东溪诗",
+        "author": "任昉",
+        "sentence": "不学梁甫吟，唯识沧浪咏。"
+      }
+    ],
+    "note": "匹配 20 首，前人使用充分，不算生造"
+  },
+  "井梧": {
+    "word": "井梧",
+    "precise_match": true,
+    "count": 20,
+    "threshold_met": true,
+    "samples": [
+      {
+        "title": "赋得有所思",
+        "author": "庾肩吾",
+        "sentence": "井梧生未合，宫槐卷复稀。"
+      },
+      {
+        "title": "长信秋词五首（一作相和歌辞 长信怨 一） 其一",
+        "author": "王昌龄",
+        "sentence": "金井梧桐秋叶黄，珠帘不捲夜来霜。"
+      },
+      {
+        "title": "宿府",
+        "author": "杜甫",
+        "sentence": "清秋幕府井梧（一作桐）寒，独宿江城蜡炬（一作烛）残。"
+      },
+      {
+        "title": "赠崔立之评事①",
+        "author": "韩愈",
+        "sentence": "晖晖檐日暖且鲜，摵摵井梧疏更殒。"
+      },
+      {
+        "title": "早秋独夜",
+        "author": "白居易",
+        "sentence": "井梧（一作桐）凉叶动，邻杵秋声发。"
+      }
+    ],
+    "note": "匹配 20 首，前人使用充分，不算生造"
+  },
+  "强移": {
+    "word": "强移",
+    "precise_match": true,
+    "count": 0,
+    "threshold_met": false,
+    "samples": [],
+    "note": "未找到匹配结果，该词可能为生造，建议避免使用"
+  }
+}

@@ -10,6 +10,15 @@ kb_data/
 
 # 嵌入模型（建议通过 pip 自动下载，不提交到仓库）
 all-MiniLM-L6-v2/
+sentence-transformersparaphrase-multilingual-MiniLM-L12-v2/
+
+# 大文件（超过 GitHub 100MB 限制）
+tools/poetry/rules/十八家诗钞 (下).pdf
+tools/poetry/rules/十八家诗钞（上）.pdf
+
+# 临时文件
+tempCodeRunnerFile.py
+明日继续.md
 
 # IDE
 .vscode/

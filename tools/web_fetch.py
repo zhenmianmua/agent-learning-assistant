@@ -1,10 +1,25 @@
 import json
+import random
+import time
+
 import requests
 from bs4 import BeautifulSoup
 
+_USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Edg/119.0.0.0",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15",
+]
+
+
+def _get_headers():
+    return {"User-Agent": random.choice(_USER_AGENTS)}
+
+
 def fetch_webpage(url: str, max_chars: int = 3000) -> str:
-    """
-    抓取并解析网页正文，一个标准的小爬虫
+    """抓取并解析网页正文。
 
     Args:
         url: 网页URL
@@ -14,24 +29,16 @@ def fetch_webpage(url: str, max_chars: int = 3000) -> str:
         网页正文文本（截断到max_chars）
     """
     try:
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                          "AppleWebKit/537.36 (KHTML, like Gecko) "
-                          "Chrome/120.0.0.0 Safari/537.36"
-        } # 构造请求头
-        resp = requests.get(url, headers=headers, timeout=10)
-        # 发送请求，并设置截断时间
+        time.sleep(random.uniform(1, 3))
+
+        resp = requests.get(url, headers=_get_headers(), timeout=10)
         resp.encoding = resp.apparent_encoding
-        # 检测编码，防止混乱
 
         soup = BeautifulSoup(resp.text, "html.parser")
         for tag in soup(["script", "style", "nav", "footer", "header"]):
             tag.decompose()
-        # 移除标签，依次为JS代码、CSS样式、导航栏、页脚、页头
-        # 留下的可以看作正文
-        
+
         text = soup.get_text(separator="\n", strip=True)
-        # 压缩多余空行
         lines = [line.strip() for line in text.split("\n") if line.strip()]
         text = "\n".join(lines)
 
@@ -39,4 +46,4 @@ def fetch_webpage(url: str, max_chars: int = 3000) -> str:
             text = text[:max_chars] + "...(内容已截断)"
         return text
     except Exception as e:
-        return json.dumps({"error": str(e)})
+        return json.dumps({"error": str(e)}, ensure_ascii=False)
