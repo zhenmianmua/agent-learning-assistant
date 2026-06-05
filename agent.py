@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from openai import OpenAI
 from config import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL
@@ -373,7 +374,7 @@ WRITER_PROMPT = """你是一个七律创作Agent，专精于格律诗写作。�
 
 ### 7. 定稿
 确认章法、对仗、格律、词汇四项均合规后，仅输出最终诗作。
-**注意：只输出诗本身，不要附加评审、不要自我打分。**"""
+**注意：只输出诗本身，严禁附加注释或评审等，不要自我打分。**"""
 
 REVIEWER_PROMPT = """你是一个七律评审Agent，专精于量化打分。你必须冷酷审视诗作，严格按以下标准逐项评分，不得给出模棱两可的评价。待评价的作品多为初学者创作，评分标准应严苛，不能轻易给出高分。
 
@@ -388,14 +389,14 @@ REVIEWER_PROMPT = """你是一个七律评审Agent，专精于量化打分。你
 调用 lookup_zhang_fa 获取章法规则，判定结构：
 - 满足起承转合基本要求 → 完成度越高加分越多，得10-30分
 - 剩余20分为加分项，以章法规则中的示例作品为满分标准：
-  - 采用前5种内容布局（一锤定音/次第分承/交叉分承/末尾收拾/上下分截）→ 完成度越高加分越多（5-20分）
-  - 采用第6种逐层递进但整体浑然一体 → 加5-20分
+  - 采用前3种内容布局（一锤定音/次第分承/交叉分承）→ 完成度越高加分越多（5-30分）
+  - 采用第4-6种（末尾收拾/上下分截/逐层递进），判断整体是否浑然一体 → 加5-20分
   - 各联之间逻辑断裂、布局混乱 → 不加分甚至扣减基础分
 
 ### 三、对仗（满分30分）
 调用 lookup_dui_zhang 获取对仗规则：
-- 颔联（3/4句）和颈联（5/6句）必须严格对仗
-- 每1处不对仗（词性不匹配、漏对、整体词被拆开对）→ -15分
+- 颔联（3/4句）和颈联（5/6句）必须严格工对，根据对仗完成度得得10-20分
+- 每1处明显不对仗（词性不匹配、漏对、整体词被拆开对）→ -15分
 
 **特殊对仗加分（累计最多+10分，不可堆砌到损害内容）：**
 - 流水对（虚词/动词链接）+10
@@ -537,6 +538,63 @@ def extract_score(review_text):
     return 0
 
 
+def extract_poem_body(text):
+    """从 writer_agent 输出中提取纯诗作正文（七律：8句×7字）。
+    使用 findall 而非逐行匹配，因 writer 可能将两联并在一行输出。"""
+    poem_unit = re.compile(r'[一-鿿]{7}[，。！？、]?')
+    matches = poem_unit.findall(text)
+    if len(matches) >= 8:
+        matches = matches[-8:]
+    if not matches:
+        return text
+    title = ''
+    m = re.search(r'《(.+?)》', text)
+    if m:
+        title = f'《{m.group(1)}》'
+    body = '\n'.join(matches)
+    return f'{title}\n{body}' if title else body
+
+
+def summarize_review(review_text):
+    """从评审 JSON 中提取关键信息（总分 + 总评），去掉冗余打分细节。"""
+    m = re.search(r'```(?:json)?\s*([\s\S]*?)```', review_text)
+    json_str = m.group(1) if m else review_text
+    try:
+        data = json.loads(json_str)
+        total = data.get('总分', '?')
+        summary = data.get('总评', '')
+        return f'得分：{total}\n评语：{summary}'
+    except (json.JSONDecodeError, ValueError, TypeError):
+        pass
+    # 兜底：正则提取总分和总评
+    score_m = re.search(r'"总分"\s*:\s*(-?\d+)', review_text)
+    comment_m = re.search(r'"总评"\s*:\s*"(.+?)"', review_text)
+    score = score_m.group(1) if score_m else '?'
+    comment = comment_m.group(1) if comment_m else ''
+    return f'得分：{score}\n评语：{comment}'
+
+
+def extract_poem_title(poem_text, requirements):
+    """以用户要求的主题为母题，若诗作自带《》标题则优先采用。"""
+    m = re.search(r'《(.+?)》', poem_text)
+    if m:
+        return m.group(1)
+    return requirements[:40]
+
+
+def save_creation_record(title, rounds):
+    """将创作记录追加到 创作记录.md。"""
+    record_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '创作记录.md')
+    lines = [title]
+    for rnd in rounds:
+        lines.append(f"\n第{rnd['round']}轮（得分：{rnd['score']}）")
+        lines.append(rnd['poem'].strip())
+    lines.append('')
+
+    with open(record_path, 'a', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+
+
 def compose_poem(requirements: str, target_score: int = None, max_iterations: int = 10, min_iterations: int = 3) -> str:
     """写诗→评诗→修改循环，直到达标或达到最大轮次。"""
     if target_score is None:
@@ -546,7 +604,9 @@ def compose_poem(requirements: str, target_score: int = None, max_iterations: in
     print(f"[创作流程] 目标分数: {target_score} | 最大修改轮次: {max_iterations}")
     print(f"[创作流程] 第1轮：写诗Agent 开始创作...")
 
-    poem = writer_agent.run(f"请创作一首七律。{requirements}")
+    raw = writer_agent.run(f"请创作一首七律。{requirements}")
+    poem = extract_poem_body(raw)
+    rounds = []
 
     for i in range(max_iterations):
         print(f"\n[创作流程] 评诗Agent 打分中...")
@@ -554,23 +614,29 @@ def compose_poem(requirements: str, target_score: int = None, max_iterations: in
             f"请对以下七律进行详细打分，严格遵守评分标准并输出JSON。\n\n{poem}"
         )
         score = extract_score(review)
+        rounds.append({"round": i + 1, "score": score, "poem": poem})
         status = "✓ 达标" if score >= target_score else "✗ 未达标"
         print(f"[创作流程] 第{i+1}轮得分: {score} / {target_score}  {status}")
+        print(f"=== 第{i+1}轮作品 ===\n{poem}")
 
-        if score >= target_score and i>=min_iterations-1:
+        if score >= target_score and i >= min_iterations - 1:
             print(f"[创作流程] 完成！共 {i+1} 轮。")
-            return f"## 创作完成（{score}分，共{i+1}轮修改）\n\n{poem}\n\n### 最终评审\n{review}"
+            title = extract_poem_title(poem, requirements)
+            save_creation_record(title, rounds)
+            return f"## 创作完成（{score}分，共{i+1}轮修改）\n\n{poem}\n\n### 最终评审\n{summarize_review(review)}"
 
         if i < max_iterations - 1:
             print(f"[创作流程] 第{i+2}轮：写诗Agent 根据评审意见修改...")
-            poem = writer_agent.run(
-                f"你的诗得分{score}分，未达目标{target_score}分。"
-                f"请仔细阅读以下评审意见，逐条修改后输出完整诗作。\n\n"
+            raw = writer_agent.run(
+                f"请仔细阅读以下评审意见，逐条修改或提升后输出完整诗作。\n\n"
                 f"=== 评审意见 ===\n{review}\n\n=== 原诗 ===\n{poem}"
             )
+            poem = extract_poem_body(raw)
 
     print(f"[创作流程] 已达最大修改轮次({max_iterations})，返回当前结果。")
-    return f"## 创作完成（{score}分，已达最大修改轮次{max_iterations}轮）\n\n{poem}\n\n### 最终评审\n{review}"
+    title = extract_poem_title(poem, requirements)
+    save_creation_record(title, rounds)
+    return f"## 创作完成（{score}分，已达最大修改轮次{max_iterations}轮）\n\n{poem}\n\n### 最终评审\n{summarize_review(review)}"
 
 
 def review_poem_only(poem: str) -> str:
